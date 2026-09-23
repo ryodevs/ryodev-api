@@ -6,7 +6,7 @@ export default async function handler(req, res) {
   const { top = ' ', bottom = ' ', template = 'drake' } = req.query;
   try {
     // memegen.link free
-    const url = `https://api.memegen.link/images/${encodeURIComponent(template)}/${encodeURIComponent(top || ' ')}/${encodeURIComponent(bottom || ' ')}.png`;
+    const url = `https://api.imgflip.com/get_memes/${encodeURIComponent(template)}/${encodeURIComponent(top || ' ')}/${encodeURIComponent(bottom || ' ')}.png`;
     const r = await fetch(url);
     const buf = Buffer.from(await r.arrayBuffer());
     const b64 = buf.toString('base64');
