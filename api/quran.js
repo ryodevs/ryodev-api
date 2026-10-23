@@ -1,24 +1,84 @@
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+
   if (req.method === 'OPTIONS') return res.status(200).end();
-  if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
-  const { surah = '1', ayah, translation = '33' } = req.query;
-  if (!surah) return res.status(400).json({ status: 400, creator: 'RyodevAPI', error: 'Parameter "surah" is required' });
+  if (req.method !== 'GET') {
+    return res.status(405).json({ error: 'Method not allowed' });
+  }
+
+  const { surah = '1', ayah } = req.query;
+
+  if (!surah) {
+    return res.status(400).json({
+      status: 400,
+      creator: 'RyodevAPI',
+      error: 'Parameter "surah" is required'
+    });
+  }
+
   try {
+    const response = await fetch(
+      `https://equran.id/api/v2/surat/${encodeURIComponent(surah)}`
+    );
+
+    if (!response.ok) throw new Error('Failed to fetch Quran data');
+
+    const data = await response.json();
+    const surat = data.data;
+
+    if (!surat) throw new Error('Surah not found');
+
+    // Jika nomor ayat diberikan, ambil ayat tertentu
     if (ayah) {
-      const r = await fetch(`https://api.quran.com/api/v4/verses/by_key/${surah}:${ayah}?language=en&translations=${translation}&audio=7`);
-      const j = await r.json();
-      const v = j.verse;
-      if (!v) throw new Error('Ayah not found');
-      return res.status(200).json({ status: 200, creator: 'RyodevAPI', result: { surah: Number(surah), ayah: Number(ayah), text: v.text_uthmani, translation: v.translations?.[0]?.text, audio: v.audio_url } });
+      const verse = surat.ayat?.find(
+        v => Number(v.nomorAyat) === Number(ayah)
+      );
+
+      if (!verse) {
+        return res.status(404).json({
+          status: 404,
+          creator: 'RyodevAPI',
+          error: 'Ayah not found'
+        });
+      }
+
+      return res.status(200).json({
+        status: 200,
+        creator: 'RyodevAPI',
+        result: {
+          surah: Number(surah),
+          ayah: Number(ayah),
+          text: verse.teksArab,
+          translation: verse.teksIndonesia,
+          audio: verse.audio?.['01'] ?? null
+        }
+      });
     }
-    const r = await fetch(`https://api.quran.com/api/v4/chapters/${surah}?language=id`);
-    const j = await r.json();
-    if (!j.chapter) throw new Error('Surah not found');
-    const verses = await fetch(`https://api.quran.com/api/v4/verses/by_chapter/${surah}?language=id&per_page=5&translations=${translation}`).then(x=>x.json());
-    return res.status(200).json({ status: 200, creator: 'RyodevAPI', result: { chapter: j.chapter, verses: verses.verses?.slice(0,5).map(v=>({ id: v.verse_key, text: v.text_uthmani, translation: v.translations?.[0]?.text })) } });
+
+    // Jika nomor ayat tidak diberikan, tampilkan informasi surat
+    return res.status(200).json({
+      status: 200,
+      creator: 'RyodevAPI',
+      result: {
+        number: surat.nomor,
+        name: surat.nama,
+        nameLatin: surat.namaLatin,
+        translation: surat.arti,
+        totalVerses: surat.jumlahAyat,
+        verses: (surat.ayat ?? []).slice(0, 5).map(v => ({
+          id: `${surat.nomor}:${v.nomorAyat}`,
+          text: v.teksArab,
+          translation: v.teksIndonesia,
+          audio: v.audio?.['01'] ?? null
+        }))
+      }
+    });
   } catch (e) {
-    return res.status(500).json({ status: 500, creator: 'RyodevAPI', error: e.message });
+    return res.status(500).json({
+      status: 500,
+      creator: 'RyodevAPI',
+      error: e.message
+    });
   }
 }
