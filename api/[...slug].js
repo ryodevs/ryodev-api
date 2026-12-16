@@ -804,6 +804,29 @@ async function pet(req, res) {
   }
 }
 
+// ---------- exchange ----------
+async function exchange(req, res) {
+  if (!allow(req, res)) return;
+  const { from, to, amount } = req.query;
+  if (!from || !to) return fail(res, 400, 'Parameter "from" and "to" are required');
+  if (!amount) amount = 1;
+  try {
+    const j = await requestJson(
+      `https://api.exchangerate.host/convert?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&amount=${amount}`,
+      {}, 8000
+    );
+    return ok(res, {
+      from,
+      to,
+      amount: Number(amount),
+      result: j.result,
+      date: j.date
+    });
+  } catch (e) {
+    return fail(res, 500, e.message);
+  }
+}
+
 // ---------- weather ----------
 async function weather(req, res) {
   if (!allow(req, res)) return;
@@ -886,6 +909,7 @@ const HANDLERS = {
   'geolocation',
   'metadata',
   'pet',
+  'exchange',
   youtube,
 };
 
