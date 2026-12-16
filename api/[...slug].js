@@ -719,6 +719,91 @@ async function upload(req, res) {
   }
 }
 
+// ---------- geolocation ----------
+async function geolocation(req, res) {
+  if (!allow(req, res)) return;
+  const { ip } = req.query;
+  try {
+    const targetIp = ip || (req.headers['x-forwarded-for'] || '8.8.8.8').toString();
+    const j = await requestJson(`http://ip-api.com/json/${encodeURIComponent(targetIp)}`, {}, 8000);
+    return ok(res, {
+      ip: targetIp,
+      country: j.country,
+      region: j.regionName,
+      city: j.city,
+      lat: j.lat,
+      lon: j.lon,
+      isp: j.isp,
+      timezone: j.timezone
+    });
+  } catch (e) {
+    return fail(res, 500, e.message);
+  }
+}
+
+// ---------- metadata ----------
+async function metadata(req, res) {
+  if (!allow(req, res)) return;
+  const { url } = req.query;
+  if (!url) return fail(res, 400, 'Parameter "url" is required');
+  try {
+    const text = await requestText(url, {
+      headers: { 'User-Agent': 'Mozilla/5.0' }
+    }, 15000);
+
+    const titleMatch = text.match(/<title>([\s\S]*?)<\/title>/i);
+    const title = titleMatch ? titleMatch[1].trim() : '';
+
+    const descMatch = text.match(/<meta name=["']description["'] content=["']([^"']+)["']/i);
+    const description = descMatch ? descMatch[1] : '';
+
+    const ogImageMatch = text.match(/<meta property=["']og:image["'] content=["']([^"']+)["']/i);
+    const ogImage = ogImageMatch ? ogImageMatch[1] : '';
+
+    const typeMatch = text.match(/<meta property=["']og:type["'] content=["']([^"']+)["']/i);
+    const type = typeMatch ? typeMatch[1] : '';
+
+    return ok(res, {
+      title,
+      description,
+      image: ogImage || '',
+      type,
+      url
+    });
+  } catch (e) {
+    return fail(res, 500, e.message);
+  }
+}
+
+// ---------- pet ----------
+async function pet(req, res) {
+  if (!allow(req, res)) return;
+  const { type } = req.query; // cat | dog
+  try {
+    let imageUrl, buffer;
+
+    if (!type || type === 'dog') {
+      const j = await requestJson('https://random.dog/woof.json', {}, 8000);
+      imageUrl = j.url;
+    } else {
+      const j = await requestJson(`https://api.thecatapi.com/v1/images/search`, {}, 8000);
+      imageUrl = j[0].url;
+    }
+
+    const imgRes = await requestBuffer(imageUrl, {}, 8000);
+    buffer = imgRes.buffer;
+
+    const contentType = buffer.contentType || 'image/jpeg';
+
+    return ok(res, `data:${contentType};base64,${buffer.buffer.toString('base64')}`, {
+      contentType,
+      direct_url: imageUrl
+    });
+  } catch (e) {
+    return fail(res, 500, e.message);
+  }
+}
+
 // ---------- weather ----------
 async function weather(req, res) {
   if (!allow(req, res)) return;
@@ -798,6 +883,9 @@ const HANDLERS = {
   twitter,
   upload,
   weather,
+  'geolocation',
+  'metadata',
+  'pet',
   youtube,
 };
 
