@@ -348,11 +348,11 @@ export default async function handler(req, res) {
         });
       });
       const file = Array.isArray(files.file) ? files.file[0] : files.file;
-      if (!file) return res.status(400).json({ status: 400, creator: 'RyodevAPI', error: 'No file uploaded' });
+      if (!file) return res.status(400).json({ status: 400, creator: 'NoyaAPI', error: 'No file uploaded' });
       imageBuffer = fs.readFileSync(file.filepath);
     } else if (req.method === 'GET') {
       const url = req.query.url;
-      if (!url) return res.status(400).json({ status: 400, creator: 'RyodevAPI', error: 'Parameter "url" is required' });
+      if (!url) return res.status(400).json({ status: 400, creator: 'NoyaAPI', error: 'Parameter "url" is required' });
       const imgRes = await fetch(url, { headers: { 'User-Agent': getUserAgent() } });
       imageBuffer = Buffer.from(await imgRes.arrayBuffer());
     } else {
@@ -361,7 +361,7 @@ export default async function handler(req, res) {
 
     const result = await processRemini(imageBuffer);
     if (!result) {
-      return res.status(500).json({ status: 500, creator: 'RyodevAPI', error: 'Processing failed or timed out' });
+      return res.status(500).json({ status: 500, creator: 'NoyaAPI', error: 'Processing failed or timed out' });
     }
 
     // Enhance sekali lagi untuk hasil maksimal
@@ -383,12 +383,12 @@ export default async function handler(req, res) {
       if (contentType.includes('image')) {
         const buffer = Buffer.from(await imgRes.arrayBuffer());
         const base64 = buffer.toString('base64');
-        return res.status(200).json({ status: 200, creator: 'RyodevAPI', result: `data:${contentType};base64,${base64}` });
+        return res.status(200).json({ status: 200, creator: 'NoyaAPI', result: `data:${contentType};base64,${base64}` });
       }
     } catch (_) {}
 
-    return res.status(200).json({ status: 200, creator: 'RyodevAPI', result: finalResult });
+    return res.status(200).json({ status: 200, creator: 'NoyaAPI', result: finalResult });
   } catch (err) {
-    return res.status(500).json({ status: 500, creator: 'RyodevAPI', error: err.message });
+    return res.status(500).json({ status: 500, creator: 'NoyaAPI', error: err.message });
   }
 }

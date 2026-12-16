@@ -1,7 +1,7 @@
 {
   "name": "ryodev-api",
   "version": "1.0.0",
-  "description": "RyodevAPI Backend",
+  "description": "NoyaAPI Backend",
   "type": "module",
   "dependencies": {
     "sharp": "^0.33.4",

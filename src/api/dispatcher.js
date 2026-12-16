@@ -32,7 +32,7 @@ export default async function handler(req, res) {
   const name = Array.isArray(raw) ? raw[0] : raw;
   const load = HANDLERS[name];
   if (!load) {
-    return res.status(404).json({ status: 404, creator: 'RyodevAPI', error: 'Endpoint not found' });
+    return res.status(404).json({ status: 404, creator: 'NoyaAPI', error: 'Endpoint not found' });
   }
   const { default: fn } = await load();
   return fn(req, res);

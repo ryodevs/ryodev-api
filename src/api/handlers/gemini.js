@@ -20,7 +20,7 @@ export default async function handler(req, res) {
   if (!text) {
     return res.status(400).json({
       status: 400,
-      creator: 'RyodevAPI',
+      creator: 'NoyaAPI',
       error: 'Parameter "text" is required'
     });
   }
@@ -30,7 +30,7 @@ export default async function handler(req, res) {
   if (!apiKey) {
     return res.status(500).json({
       status: 500,
-      creator: 'RyodevAPI',
+      creator: 'NoyaAPI',
       error: 'Server not configured: missing GEMINI_API_KEY'
     });
   }
@@ -71,7 +71,7 @@ export default async function handler(req, res) {
 
     return res.status(200).json({
       status: 200,
-      creator: 'RyodevAPI',
+      creator: 'NoyaAPI',
       model_used: model,
       result: result
     });
@@ -79,7 +79,7 @@ export default async function handler(req, res) {
     console.error('Gemini API error:', err.message);
     return res.status(500).json({
       status: 500,
-      creator: 'RyodevAPI',
+      creator: 'NoyaAPI',
       error: err.message
     });
   }

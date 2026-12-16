@@ -12,8 +12,8 @@ export default async function handler(req, res) {
     const r = await fetch(url, { signal: ac.signal });
     const buf = Buffer.from(await r.arrayBuffer());
     const b64 = buf.toString('base64');
-    return res.status(200).json({ status: 200, creator: 'RyodevAPI', result: `data:image/png;base64,${b64}` });
+    return res.status(200).json({ status: 200, creator: 'NoyaAPI', result: `data:image/png;base64,${b64}` });
   } catch (e) {
-    return res.status(500).json({ status: 500, creator: 'RyodevAPI', error: e.message });
+    return res.status(500).json({ status: 500, creator: 'NoyaAPI', error: e.message });
   }
 }

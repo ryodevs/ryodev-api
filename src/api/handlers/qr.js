@@ -4,7 +4,7 @@ export default async function handler(req, res) {
 
   const text = req.query.text;
   if (!text) {
-    return res.status(400).json({ status: 400, creator: 'RyodevAPI', error: 'Parameter "text" is required' });
+    return res.status(400).json({ status: 400, creator: 'NoyaAPI', error: 'Parameter "text" is required' });
   }
 
   try {
@@ -16,10 +16,10 @@ export default async function handler(req, res) {
 
     return res.status(200).json({
       status: 200,
-      creator: 'RyodevAPI',
+      creator: 'NoyaAPI',
       result: dataUrl,
     });
   } catch (err) {
-    return res.status(500).json({ status: 500, creator: 'RyodevAPI', error: err.message });
+    return res.status(500).json({ status: 500, creator: 'NoyaAPI', error: err.message });
   }
 }

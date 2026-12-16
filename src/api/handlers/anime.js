@@ -4,7 +4,7 @@ export default async function handler(req, res) {
 
   const q = req.query.q;
   if (!q) {
-    return res.status(400).json({ status: 400, creator: 'RyodevAPI', error: 'Parameter "q" is required' });
+    return res.status(400).json({ status: 400, creator: 'NoyaAPI', error: 'Parameter "q" is required' });
   }
 
   try {
@@ -15,12 +15,12 @@ export default async function handler(req, res) {
 
     const char = data?.data?.[0];
     if (!char) {
-      return res.status(404).json({ status: 404, creator: 'RyodevAPI', error: 'Character not found' });
+      return res.status(404).json({ status: 404, creator: 'NoyaAPI', error: 'Character not found' });
     }
 
     return res.status(200).json({
       status: 200,
-      creator: 'RyodevAPI',
+      creator: 'NoyaAPI',
       result: {
         name: char.name,
         nicknames: char.nicknames || [],
@@ -31,6 +31,6 @@ export default async function handler(req, res) {
       },
     });
   } catch (err) {
-    return res.status(500).json({ status: 500, creator: 'RyodevAPI', error: err.message });
+    return res.status(500).json({ status: 500, creator: 'NoyaAPI', error: err.message });
   }
 }

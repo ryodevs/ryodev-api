@@ -12,7 +12,7 @@ export default async function handler(req, res) {
   if (!surah) {
     return res.status(400).json({
       status: 400,
-      creator: 'RyodevAPI',
+      creator: 'NoyaAPI',
       error: 'Parameter "surah" is required'
     });
   }
@@ -41,14 +41,14 @@ export default async function handler(req, res) {
       if (!verse) {
         return res.status(404).json({
           status: 404,
-          creator: 'RyodevAPI',
+          creator: 'NoyaAPI',
           error: 'Ayah not found'
         });
       }
 
       return res.status(200).json({
         status: 200,
-        creator: 'RyodevAPI',
+        creator: 'NoyaAPI',
         result: {
           surah: Number(surah),
           ayah: Number(ayah),
@@ -62,7 +62,7 @@ export default async function handler(req, res) {
     // Jika nomor ayat tidak diberikan, tampilkan informasi surat
     return res.status(200).json({
       status: 200,
-      creator: 'RyodevAPI',
+      creator: 'NoyaAPI',
       result: {
         number: surat.nomor,
         name: surat.nama,
@@ -80,7 +80,7 @@ export default async function handler(req, res) {
   } catch (e) {
     return res.status(500).json({
       status: 500,
-      creator: 'RyodevAPI',
+      creator: 'NoyaAPI',
       error: e.message
     });
   }

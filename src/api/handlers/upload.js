@@ -60,21 +60,21 @@ export default async function handler(req, res) {
       });
 
       const file = Array.isArray(files.file) ? files.file[0] : files.file;
-      if (!file) return res.status(400).json({ status: 400, creator: 'RyodevAPI', error: 'No file uploaded' });
+      if (!file) return res.status(400).json({ status: 400, creator: 'NoyaAPI', error: 'No file uploaded' });
 
       const buffer = fs.readFileSync(file.filepath);
       const result = await uploadToHost(buffer, file.originalFilename || 'image.jpg', file.mimetype || 'image/jpeg');
 
-      return res.status(200).json({ status: 200, creator: 'RyodevAPI', result });
+      return res.status(200).json({ status: 200, creator: 'NoyaAPI', result });
     } catch (err) {
-      return res.status(500).json({ status: 500, creator: 'RyodevAPI', error: err.message });
+      return res.status(500).json({ status: 500, creator: 'NoyaAPI', error: err.message });
     }
   }
 
   // GET: dari URL
   if (req.method === 'GET') {
     const { url } = req.query;
-    if (!url) return res.status(400).json({ status: 400, creator: 'RyodevAPI', error: 'Parameter "url" is required' });
+    if (!url) return res.status(400).json({ status: 400, creator: 'NoyaAPI', error: 'Parameter "url" is required' });
 
     try {
       const imgRes = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' } });
@@ -85,9 +85,9 @@ export default async function handler(req, res) {
       const ext = contentType.includes('png') ? 'png' : contentType.includes('gif') ? 'gif' : contentType.includes('webp') ? 'webp' : 'jpg';
 
       const result = await uploadToHost(buffer, `image.${ext}`, contentType);
-      return res.status(200).json({ status: 200, creator: 'RyodevAPI', original: url, result });
+      return res.status(200).json({ status: 200, creator: 'NoyaAPI', original: url, result });
     } catch (err) {
-      return res.status(500).json({ status: 500, creator: 'RyodevAPI', error: err.message });
+      return res.status(500).json({ status: 500, creator: 'NoyaAPI', error: err.message });
     }
   }
 

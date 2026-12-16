@@ -5,11 +5,11 @@ export default async function handler(req, res) {
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
 
   const { text, from = 'auto', to } = req.query;
-  if (!text) return res.status(400).json({ status: 400, creator: 'RyodevAPI', error: 'Parameter "text" is required' });
-  if (!to) return res.status(400).json({ status: 400, creator: 'RyodevAPI', error: 'Parameter "to" is required (e.g. id, en, ja, ko)' });
+  if (!text) return res.status(400).json({ status: 400, creator: 'NoyaAPI', error: 'Parameter "text" is required' });
+  if (!to) return res.status(400).json({ status: 400, creator: 'NoyaAPI', error: 'Parameter "to" is required (e.g. id, en, ja, ko)' });
 
   const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) return res.status(500).json({ status: 500, creator: 'RyodevAPI', error: 'Server not configured' });
+  if (!apiKey) return res.status(500).json({ status: 500, creator: 'NoyaAPI', error: 'Server not configured' });
 
   const langNames = {
     id: 'Indonesian', en: 'English', ja: 'Japanese', ko: 'Korean',
@@ -46,7 +46,7 @@ export default async function handler(req, res) {
       const data = await response.json();
       if (response.ok) {
         const result = (data?.candidates?.[0]?.content?.parts?.[0]?.text || 'Translation failed.').trim();
-        return res.status(200).json({ status: 200, creator: 'RyodevAPI', from: from === 'auto' ? 'auto' : from, to, original: text, result });
+        return res.status(200).json({ status: 200, creator: 'NoyaAPI', from: from === 'auto' ? 'auto' : from, to, original: text, result });
       }
       lastError = data.error?.message || '';
       if (!lastError.includes('high demand') && !lastError.includes('not found') && !lastError.includes('quota')) break;
@@ -55,5 +55,5 @@ export default async function handler(req, res) {
     }
   }
 
-  return res.status(500).json({ status: 500, creator: 'RyodevAPI', error: lastError || 'All models failed' });
+  return res.status(500).json({ status: 500, creator: 'NoyaAPI', error: lastError || 'All models failed' });
 }

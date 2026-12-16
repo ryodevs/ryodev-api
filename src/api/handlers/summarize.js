@@ -5,10 +5,10 @@ export default async function handler(req, res) {
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
 
   const { url } = req.query;
-  if (!url) return res.status(400).json({ status: 400, creator: 'RyodevAPI', error: 'Parameter "url" is required' });
+  if (!url) return res.status(400).json({ status: 400, creator: 'NoyaAPI', error: 'Parameter "url" is required' });
 
   const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) return res.status(500).json({ status: 500, creator: 'RyodevAPI', error: 'Server not configured' });
+  if (!apiKey) return res.status(500).json({ status: 500, creator: 'NoyaAPI', error: 'Server not configured' });
 
   try {
     const ac = new AbortController();
@@ -52,7 +52,7 @@ export default async function handler(req, res) {
         const data = await response.json();
         if (response.ok) {
           const result = (data?.candidates?.[0]?.content?.parts?.[0]?.text || 'Gagal merangkum.').trim();
-          return res.status(200).json({ status: 200, creator: 'RyodevAPI', url, result });
+          return res.status(200).json({ status: 200, creator: 'NoyaAPI', url, result });
         }
         lastError = data.error?.message || '';
         if (!lastError.includes('high demand') && !lastError.includes('not found') && !lastError.includes('quota')) break;
@@ -63,6 +63,6 @@ export default async function handler(req, res) {
 
     throw new Error(lastError || 'All models failed');
   } catch (err) {
-    return res.status(500).json({ status: 500, creator: 'RyodevAPI', error: err.message });
+    return res.status(500).json({ status: 500, creator: 'NoyaAPI', error: err.message });
   }
 }

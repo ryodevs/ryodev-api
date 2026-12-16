@@ -11,13 +11,13 @@ export default async function handler(req, res) {
       const j = await r.json();
       if (j.data?.posts) {
         const filtered = j.data.posts.filter(p=>p.title.toLowerCase().includes(q.toLowerCase())).slice(0, Number(limit));
-        if (filtered.length) return res.status(200).json({ status: 200, creator: 'RyodevAPI', result: filtered });
-        return res.status(200).json({ status: 200, creator: 'RyodevAPI', result: j.data.posts.slice(0, Number(limit)) });
+        if (filtered.length) return res.status(200).json({ status: 200, creator: 'NoyaAPI', result: filtered });
+        return res.status(200).json({ status: 200, creator: 'NoyaAPI', result: j.data.posts.slice(0, Number(limit)) });
       }
     } catch {}
     const hn = await fetch(`https://hn.algolia.com/api/v1/search?query=${encodeURIComponent(q)}&hitsPerPage=${limit}`, { signal: ctrl.signal }).then(x=>x.json());
-    return res.status(200).json({ status: 200, creator: 'RyodevAPI', result: hn.hits.map(h=>({ title: h.title, url: h.url, points: h.points, author: h.author })) });
+    return res.status(200).json({ status: 200, creator: 'NoyaAPI', result: hn.hits.map(h=>({ title: h.title, url: h.url, points: h.points, author: h.author })) });
   } catch (e) {
-    return res.status(500).json({ status: 500, creator: 'RyodevAPI', error: e.message });
+    return res.status(500).json({ status: 500, creator: 'NoyaAPI', error: e.message });
   }
 }
