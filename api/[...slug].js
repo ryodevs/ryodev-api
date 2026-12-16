@@ -804,6 +804,56 @@ async function pet(req, res) {
   }
 }
 
+ // ---------- font ----------
+async function font(req, res) {
+  if (!allow(req, res)) return;
+  const { text, style = 'normal' } = req.query;
+  if (!text) return fail(res, 400, 'Parameter "text" is required');
+
+  // Unicode font mappings for different styles
+  const FONT_MAP = {
+    normal: {
+      a: 'a', b: 'b', c: 'c', d: 'd', e: 'e', f: 'f', g: 'g', h: 'h',
+      i: 'i', j: 'j', k: 'k', l: 'l', m: 'm', n: 'n', o: 'o', p: 'p',
+      q: 'q', r: 'r', s: 's', t: 't', u: 'u', v: 'v', w: 'w', x: 'x',
+      y: 'y', z: 'z',
+      '0': '0', '1': '1', '2': '2', '3': '3', '4': '4', '5': '5',
+      '6': '6', '7': '7', '8': '8', '9': '9',
+      ' ': ' '
+    },
+    script: {
+      a: '𝓪', b: '𝓫', c: '𝓬', d: '𝓭', e: '𝓮', f: '𝓯', g: '𝓰', h: '𝓱',
+      i: '𝓲', j: '𝓳', k: '𝓴', l: '𝓵', m: '𝓶', n: '𝓷', o: '𝓸', p: '𝓹',
+      q: '𝓺', r: '𝓻', s: '𝓼', t: '𝓽', u: '𝓾', v: '𝓿', w: '𝔀', x: '𝔁',
+      y: '𝔂', z: '𝔃',
+      '0': '𝟘', '1': '𝟙', '2': '𝟚', '3': '𝟛', '4': '𝟜', '5': '𝟝',
+      '6': '𝟞', '7': '𝟟', '8': '𝟠', '9': '𝟡', ' ': ' '
+    },
+    bold: {
+      a: '𝐚', b: '𝐛', c: '𝐜', d: '𝐝', e: '𝐞', f: '𝐟', g: '𝐠', h: '𝐡',
+      i: '𝐢', j: '𝐣', k: '𝐤', l: '𝐥', m: '𝐦', n: '𝐧', o: '𝐨', p: '𝐩',
+      q: '𝐪', r: '𝐫', s: '𝐬', t: '𝐭', u: '𝐮', v: '𝐰', w: '𝐰', x: '𝐱',
+      y: '𝐲', z: '𝐳',
+      '0': '𝟘', '1': '𝟙', '2': '𝟚', '3': '𝟛', '4': '𝟜', '5': '𝟝',
+      '6': '𝟞', '7': '𝟟', '8': '𝟠', '9': '𝟡', ' ': ' '
+    }
+  };
+
+  const styleMap = FONT_MAP[style] || FONT_MAP.normal;
+  let result = '';
+
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i].toLowerCase();
+    if (styleMap[char] !== undefined) {
+      result += styleMap[char];
+    } else {
+      result += text[i];
+    }
+  }
+
+  return ok(res, result, { style, original: text });
+}
+
 // ---------- exchange ----------
 async function exchange(req, res) {
   if (!allow(req, res)) return;
@@ -910,6 +960,7 @@ const HANDLERS = {
   'metadata',
   'pet',
   'exchange',
+  'font',
   youtube,
 };
 
