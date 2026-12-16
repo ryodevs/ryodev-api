@@ -4,9 +4,10 @@ import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const fontData = readFileSync(join(__dirname, 'fonts', 'arialnarrow.ttf'));
 
 export default async function handler(req, res) {
+  // dibaca di dalam handler agar kegagalan load font tidak menggagalkan import module
+  const fontData = readFileSync(join(__dirname, 'fonts', 'arialnarrow.ttf'));
   const url = new URL(req.url, `http://${req.headers.host}`);
   const text = (url.searchParams.get('text') || 'brat').toLowerCase();
 

@@ -39,6 +39,9 @@ export default async function handler(req, res) {
     // Gunakan model gemini-3.5-flash (tersedia di daftar model Anda)
     const model = 'gemini-2.5-flash';
     
+    const ac = new AbortController();
+    setTimeout(ac.abort, 10000);
+    
     const response = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
       {
@@ -52,7 +55,8 @@ export default async function handler(req, res) {
               parts: [{ text }]
             }
           ]
-        })
+        }),
+        signal: ac.signal
       }
     );
 

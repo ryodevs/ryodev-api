@@ -29,6 +29,8 @@ export default async function handler(req, res) {
 
   for (const model of models) {
     try {
+      const modelAc = new AbortController();
+      setTimeout(modelAc.abort, 10000);
       const response = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
         {
@@ -37,7 +39,8 @@ export default async function handler(req, res) {
           body: JSON.stringify({
             contents: [{ parts: [{ text: prompt }] }],
             generationConfig: { maxOutputTokens: 1000, temperature: 0.1 }
-          })
+          }),
+          signal: modelAc.signal
         }
       );
       const data = await response.json();

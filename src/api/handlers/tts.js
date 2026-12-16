@@ -7,7 +7,9 @@ export default async function handler(req, res) {
   if (!text) return res.status(400).json({ status: 400, creator: 'RyodevAPI', error: 'Parameter "text" is required' });
   try {
     const url = `https://translate.google.com/translate_tts?ie=UTF-8&q=${encodeURIComponent(text)}&tl=${lang}&client=tw-ob`;
-    const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+    const ac = new AbortController();
+    setTimeout(ac.abort, 10000);
+    const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: ac.signal });
     const buf = Buffer.from(await r.arrayBuffer());
     const b64 = buf.toString('base64');
     return res.status(200).json({ status: 200, creator: 'RyodevAPI', result: `data:audio/mpeg;base64,${b64}` });

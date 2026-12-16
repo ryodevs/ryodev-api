@@ -10,7 +10,9 @@ export default async function handler(req, res) {
   try {
     // fxtwitter: ganti https://twitter.com/... atau https://x.com/... jadi https://api.fxtwitter.com/...
     const apiUrl = `https://api.fxtwitter.com/${url.replace(/^https?:\/\/(www\.)?(twitter\.com|x\.com)\//, '')}`;
-    const r = await fetch(apiUrl, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+    const ac = new AbortController();
+    setTimeout(ac.abort, 10000);
+    const r = await fetch(apiUrl, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: ac.signal });
     const j = await r.json();
 
     if (!j.code || j.code !== 200) throw new Error(j.message || 'Failed to fetch tweet');

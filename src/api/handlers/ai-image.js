@@ -7,7 +7,9 @@ export default async function handler(req, res) {
   if (!prompt) return res.status(400).json({ status: 400, creator: 'RyodevAPI', error: 'Parameter "prompt" is required' });
   try {
     const url = `https://image.pollinations.ai/p/${encodeURIComponent(prompt)}?width=${width}&height=${height}&nologo=true`;
-    const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+    const ac = new AbortController();
+    setTimeout(ac.abort, 30000);
+    const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: ac.signal });
     const buf = Buffer.from(await r.arrayBuffer());
     const ct = r.headers.get('content-type') || 'image/jpeg';
     const b64 = buf.toString('base64');

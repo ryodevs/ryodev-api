@@ -18,8 +18,11 @@ export default async function handler(req, res) {
   }
 
   try {
+    const ac = new AbortController();
+    setTimeout(ac.abort, 10000);
     const response = await fetch(
-      `https://equran.id/api/v2/surat/${encodeURIComponent(surah)}`
+      `https://equran.id/api/v2/surat/${encodeURIComponent(surah)}`,
+      { signal: ac.signal }
     );
 
     if (!response.ok) throw new Error('Failed to fetch Quran data');

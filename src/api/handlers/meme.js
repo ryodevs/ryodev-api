@@ -7,7 +7,9 @@ export default async function handler(req, res) {
   try {
     // memegen.link free
     const url = `https://api.imgflip.com/get_memes/${encodeURIComponent(template)}/${encodeURIComponent(top || ' ')}/${encodeURIComponent(bottom || ' ')}.png`;
-    const r = await fetch(url);
+    const ac = new AbortController();
+    setTimeout(ac.abort, 10000);
+    const r = await fetch(url, { signal: ac.signal });
     const buf = Buffer.from(await r.arrayBuffer());
     const b64 = buf.toString('base64');
     return res.status(200).json({ status: 200, creator: 'RyodevAPI', result: `data:image/png;base64,${b64}` });

@@ -8,7 +8,9 @@ export default async function handler(req, res) {
   }
 
   try {
-    const response = await fetch(`https://api.jikan.moe/v4/characters?q=${encodeURIComponent(q)}&limit=1`);
+    const ac = new AbortController();
+    setTimeout(ac.abort, 10000);
+    const response = await fetch(`https://api.jikan.moe/v4/characters?q=${encodeURIComponent(q)}&limit=1`, { signal: ac.signal });
     const data = await response.json();
 
     const char = data?.data?.[0];
