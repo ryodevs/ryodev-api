@@ -1,13 +1,10 @@
+import { allow, fail, ok, requestBuffer } from '../../lib/http.js';
 import { IncomingForm } from 'formidable';
 import fs from 'fs';
 import FormData from 'form-data';
 
-export const config = {
-  api: { bodyParser: false }
-};
-
 async function uploadToHost(buffer, filename, mimetype) {
-  // Coba tmpfiles.org
+  // provider 1: tmpfiles.org
   try {
     const fd = new FormData();
     fd.append('file', buffer, { filename, contentType: mimetype });
@@ -18,14 +15,12 @@ async function uploadToHost(buffer, filename, mimetype) {
     });
     const json = await res.json();
     if (json?.data?.url) {
-      // tmpfiles return url seperti https://tmpfiles.org/1234/file.jpg
-      // convert ke direct link
       const direct = json.data.url.replace('tmpfiles.org/', 'tmpfiles.org/dl/');
       return direct;
     }
   } catch (_) {}
 
-  // Fallback: catbox dengan format yang bener
+  // provider 2: catbox
   try {
     const fd = new FormData();
     fd.append('reqtype', 'fileupload');
@@ -44,9 +39,7 @@ async function uploadToHost(buffer, filename, mimetype) {
 }
 
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  if (req.method === 'OPTIONS') return res.status(200).end();
+  if (!allow(req, res, ['GET', 'POST'])) return;
 
   // POST: file dari browser
   if (req.method === 'POST') {
@@ -60,36 +53,30 @@ export default async function handler(req, res) {
       });
 
       const file = Array.isArray(files.file) ? files.file[0] : files.file;
-      if (!file) return res.status(400).json({ status: 400, creator: 'NoyaAPI', error: 'No file uploaded' });
+      if (!file) return fail(res, 400, 'No file uploaded');
 
       const buffer = fs.readFileSync(file.filepath);
       const result = await uploadToHost(buffer, file.originalFilename || 'image.jpg', file.mimetype || 'image/jpeg');
-
-      return res.status(200).json({ status: 200, creator: 'NoyaAPI', result });
+      return ok(res, result);
     } catch (err) {
-      return res.status(500).json({ status: 500, creator: 'NoyaAPI', error: err.message });
+      return fail(res, 500, err.message);
     }
   }
 
   // GET: dari URL
   if (req.method === 'GET') {
     const { url } = req.query;
-    if (!url) return res.status(400).json({ status: 400, creator: 'NoyaAPI', error: 'Parameter "url" is required' });
+    if (!url) return fail(res, 400, 'Parameter "url" is required');
 
     try {
-      const imgRes = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' } });
-      if (!imgRes.ok) throw new Error('Gagal mengambil gambar dari URL');
-
-      const contentType = imgRes.headers.get('content-type') || 'image/jpeg';
-      const buffer = Buffer.from(await imgRes.arrayBuffer());
+      const { buffer, contentType } = await requestBuffer(url, { headers: { 'User-Agent': 'Mozilla/5.0' } }, 60000);
       const ext = contentType.includes('png') ? 'png' : contentType.includes('gif') ? 'gif' : contentType.includes('webp') ? 'webp' : 'jpg';
-
       const result = await uploadToHost(buffer, `image.${ext}`, contentType);
-      return res.status(200).json({ status: 200, creator: 'NoyaAPI', original: url, result });
+      return ok(res, result, { original: url });
     } catch (err) {
-      return res.status(500).json({ status: 500, creator: 'NoyaAPI', error: err.message });
+      return fail(res, 500, err.message);
     }
   }
 
-  return res.status(405).json({ error: 'Method not allowed' });
+  return fail(res, 405, 'Method not allowed');
 }

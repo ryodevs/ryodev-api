@@ -1,87 +1,40 @@
+import { allow, fail, ok, requestJson } from '../../lib/http.js';
+
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
-
-  if (req.method === 'OPTIONS') return res.status(200).end();
-  if (req.method !== 'GET') {
-    return res.status(405).json({ error: 'Method not allowed' });
-  }
-
+  if (!allow(req, res)) return;
   const { surah = '1', ayah } = req.query;
-
-  if (!surah) {
-    return res.status(400).json({
-      status: 400,
-      creator: 'NoyaAPI',
-      error: 'Parameter "surah" is required'
-    });
-  }
-
+  if (!surah) return fail(res, 400, 'Parameter "surah" is required');
   try {
-    const ac = new AbortController();
-    setTimeout(ac.abort, 10000);
-    const response = await fetch(
-      `https://equran.id/api/v2/surat/${encodeURIComponent(surah)}`,
-      { signal: ac.signal }
-    );
-
-    if (!response.ok) throw new Error('Failed to fetch Quran data');
-
-    const data = await response.json();
+    const data = await requestJson(`https://equran.id/api/v2/surat/${encodeURIComponent(surah)}`);
     const surat = data.data;
+    if (!surat) return fail(res, 404, 'Surah not found');
 
-    if (!surat) throw new Error('Surah not found');
-
-    // Jika nomor ayat diberikan, ambil ayat tertentu
     if (ayah) {
-      const verse = surat.ayat?.find(
-        v => Number(v.nomorAyat) === Number(ayah)
-      );
-
-      if (!verse) {
-        return res.status(404).json({
-          status: 404,
-          creator: 'NoyaAPI',
-          error: 'Ayah not found'
-        });
-      }
-
-      return res.status(200).json({
-        status: 200,
-        creator: 'NoyaAPI',
-        result: {
-          surah: Number(surah),
-          ayah: Number(ayah),
-          text: verse.teksArab,
-          translation: verse.teksIndonesia,
-          audio: verse.audio?.['01'] ?? null
-        }
+      const verse = surat.ayat?.find((v) => Number(v.nomorAyat) === Number(ayah));
+      if (!verse) return fail(res, 404, 'Ayah not found');
+      return ok(res, {
+        surah: Number(surah),
+        ayah: Number(ayah),
+        text: verse.teksArab,
+        translation: verse.teksIndonesia,
+        audio: verse.audio?.['01'] ?? null,
       });
     }
 
-    // Jika nomor ayat tidak diberikan, tampilkan informasi surat
-    return res.status(200).json({
-      status: 200,
-      creator: 'NoyaAPI',
-      result: {
-        number: surat.nomor,
-        name: surat.nama,
-        nameLatin: surat.namaLatin,
-        translation: surat.arti,
-        totalVerses: surat.jumlahAyat,
-        verses: (surat.ayat ?? []).slice(0, 5).map(v => ({
-          id: `${surat.nomor}:${v.nomorAyat}`,
-          text: v.teksArab,
-          translation: v.teksIndonesia,
-          audio: v.audio?.['01'] ?? null
-        }))
-      }
+    return ok(res, {
+      number: surat.nomor,
+      name: surat.nama,
+      nameLatin: surat.namaLatin,
+      translation: surat.arti,
+      totalVerses: surat.jumlahAyat,
+      verses: (surat.ayat ?? []).slice(0, 5).map((v) => ({
+        id: `${surat.nomor}:${v.nomorAyat}`,
+        text: v.teksArab,
+        translation: v.teksIndonesia,
+        audio: v.audio?.['01'] ?? null,
+      })),
     });
   } catch (e) {
-    return res.status(500).json({
-      status: 500,
-      creator: 'NoyaAPI',
-      error: e.message
-    });
+    return fail(res, 500, e.message);
   }
 }

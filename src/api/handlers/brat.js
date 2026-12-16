@@ -2,12 +2,14 @@ import { ImageResponse } from '@vercel/og';
 import { readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
+import { allow } from '../../lib/http.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
+// dibaca di dalam handler agar kegagalan font tidak menjatuhkan import module
+const fontData = readFileSync(join(__dirname, 'fonts', 'arialnarrow.ttf'));
 
 export default async function handler(req, res) {
-  // dibaca di dalam handler agar kegagalan load font tidak menggagalkan import module
-  const fontData = readFileSync(join(__dirname, 'fonts', 'arialnarrow.ttf'));
+  if (!allow(req, res)) return;
   const url = new URL(req.url, `http://${req.headers.host}`);
   const text = (url.searchParams.get('text') || 'brat').toLowerCase();
 
@@ -28,13 +30,11 @@ export default async function handler(req, res) {
     let low = minFs;
     let high = maxFs;
     let bestSize = minFs;
-    
     while (low <= high) {
       const mid = Math.floor((high + low) / 2);
       const lines = wrapText(words, mid);
-      const maxLineWidth = Math.max(...lines.map(l => estimateWidth(l, mid)));
+      const maxLineWidth = Math.max(...lines.map((l) => estimateWidth(l, mid)));
       const totalHeight = lines.length * mid * LINE_HEIGHT;
-      
       if (maxLineWidth <= MAX_WIDTH && totalHeight <= MAX_HEIGHT) {
         bestSize = mid;
         low = mid + 1;
@@ -62,14 +62,11 @@ export default async function handler(req, res) {
   }
 
   const words = text.split(' ');
-  let fontSize = findBestFontSize(words, 16, 160);
-  let lines = wrapText(words, fontSize);
-  
-  // Deteksi multiLine: cuma dianggap multiLine kalo lebih dari 1 line ATAU lebar melebihi MAX_WIDTH
-  const maxLineWidth = Math.max(...lines.map(l => estimateWidth(l, fontSize)));
+  const fontSize = findBestFontSize(words, 16, 160);
+  const lines = wrapText(words, fontSize);
+
+  const maxLineWidth = Math.max(...lines.map((l) => estimateWidth(l, fontSize)));
   const isMultiLine = lines.length > 1 || maxLineWidth > MAX_WIDTH * 0.95;
-  
-  // TAPI untuk teks pendek "beata", lines.length = 1, maxLineWidth kecil -> isMultiLine = false
 
   const imageResponse = new ImageResponse(
     {
@@ -85,51 +82,48 @@ export default async function handler(req, res) {
           padding: `${BLUR_EXTRA}px`,
           filter: `blur(${BLUR}px)`,
         },
-        children: [{
-          type: 'div',
-          props: {
-            style: {
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              width: '100%',
-              height: '100%',
-            },
-            children: lines.map((line, i) => ({
-              type: 'div',
-              props: {
-                key: String(i),
-                style: {
-                  fontSize,
-                  fontWeight: 900,
-                  fontFamily: '"Arial Narrow"',
-                  color: 'black',
-                  lineHeight: LINE_HEIGHT,
-                  whiteSpace: 'nowrap',
-                  textAlign: 'center',
-                },
-                children: line,
+        children: [
+          {
+            type: 'div',
+            props: {
+              style: {
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: '100%',
+                height: '100%',
               },
-            })),
+              children: lines.map((line, i) => ({
+                type: 'div',
+                props: {
+                  key: String(i),
+                  style: {
+                    fontSize,
+                    fontWeight: 900,
+                    fontFamily: '"Arial Narrow"',
+                    color: 'black',
+                    lineHeight: LINE_HEIGHT,
+                    whiteSpace: 'nowrap',
+                    textAlign: 'center',
+                  },
+                  children: line,
+                },
+              })),
+            },
           },
-        }],
+        ],
       },
     },
     {
       width: CANVAS_SIZE,
       height: CANVAS_SIZE,
-      fonts: [{
-        name: 'Arial Narrow',
-        data: fontData,
-        weight: 900,
-        style: 'normal',
-      }],
+      fonts: [{ name: 'Arial Narrow', data: fontData, weight: 900, style: 'normal' }],
     }
   );
 
   const buffer = Buffer.from(await imageResponse.arrayBuffer());
-  
+
   const sharp = await import('sharp');
   const croppedBuffer = await sharp.default(buffer)
     .extract({ left: BLUR_EXTRA, top: BLUR_EXTRA, width: SIZE, height: SIZE })
@@ -139,5 +133,5 @@ export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Content-Type', 'image/png');
   res.setHeader('Cache-Control', 'public, max-age=86400');
-  res.send(croppedBuffer);
+  return res.send(croppedBuffer);
 }

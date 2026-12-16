@@ -1,25 +1,14 @@
+import { allow, fail, ok, requestBuffer } from '../../lib/http.js';
+
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET');
-
+  if (!allow(req, res)) return;
   const text = req.query.text;
-  if (!text) {
-    return res.status(400).json({ status: 400, creator: 'NoyaAPI', error: 'Parameter "text" is required' });
-  }
-
+  if (!text) return fail(res, 400, 'Parameter "text" is required');
   try {
     const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(text)}`;
-    const imgRes = await fetch(qrUrl);
-    const buffer = Buffer.from(await imgRes.arrayBuffer());
-    const base64 = buffer.toString('base64');
-    const dataUrl = `data:image/png;base64,${base64}`;
-
-    return res.status(200).json({
-      status: 200,
-      creator: 'NoyaAPI',
-      result: dataUrl,
-    });
-  } catch (err) {
-    return res.status(500).json({ status: 500, creator: 'NoyaAPI', error: err.message });
+    const { buffer } = await requestBuffer(qrUrl, {}, 20000);
+    return ok(res, `data:image/png;base64,${buffer.toString('base64')}`);
+  } catch (e) {
+    return fail(res, 500, e.message);
   }
 }

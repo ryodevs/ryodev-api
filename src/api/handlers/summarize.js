@@ -1,23 +1,16 @@
+import { allow, fail, ok, requestText } from '../../lib/http.js';
+import { geminiText, geminiKey } from '../../lib/gemini.js';
+
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
-  if (req.method === 'OPTIONS') return res.status(200).end();
-  if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
-
+  if (!allow(req, res)) return;
   const { url } = req.query;
-  if (!url) return res.status(400).json({ status: 400, creator: 'NoyaAPI', error: 'Parameter "url" is required' });
-
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) return res.status(500).json({ status: 500, creator: 'NoyaAPI', error: 'Server not configured' });
+  if (!url) return fail(res, 400, 'Parameter "url" is required');
+  if (!geminiKey()) return fail(res, 500, 'Server not configured');
 
   try {
-    const ac = new AbortController();
-    setTimeout(ac.abort, 10000);
-    const fetchPage = await fetch(url, {
+    const html = await requestText(url, {
       headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
-      signal: ac.signal
     });
-    const html = await fetchPage.text();
     const text = html
       .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, '')
       .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '')
@@ -29,40 +22,9 @@ export default async function handler(req, res) {
     if (!text || text.length < 100) throw new Error('Tidak bisa mengambil konten dari URL tersebut');
 
     const prompt = `Ringkas artikel berikut dalam maksimal 5 kalimat poin-poin penting. Bahasa Indonesia yang santai seperti chat WhatsApp:\n\n${text}`;
-
-    const models = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.0-flash-001', 'gemini-flash-latest', 'gemini-2.5-flash-lite'];
-    let lastError = null;
-
-    for (const model of models) {
-      try {
-        const modelAc = new AbortController();
-        setTimeout(modelAc.abort, 10000);
-        const response = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [{ parts: [{ text: prompt }] }],
-              generationConfig: { maxOutputTokens: 300, temperature: 0.5 }
-            }),
-            signal: modelAc.signal
-          }
-        );
-        const data = await response.json();
-        if (response.ok) {
-          const result = (data?.candidates?.[0]?.content?.parts?.[0]?.text || 'Gagal merangkum.').trim();
-          return res.status(200).json({ status: 200, creator: 'NoyaAPI', url, result });
-        }
-        lastError = data.error?.message || '';
-        if (!lastError.includes('high demand') && !lastError.includes('not found') && !lastError.includes('quota')) break;
-      } catch (err) {
-        lastError = err.message;
-      }
-    }
-
-    throw new Error(lastError || 'All models failed');
-  } catch (err) {
-    return res.status(500).json({ status: 500, creator: 'NoyaAPI', error: err.message });
+    const { text: result } = await geminiText(prompt, { maxOutputTokens: 300, temperature: 0.5, ms: 25000 });
+    return ok(res, result, { url });
+  } catch (e) {
+    return fail(res, 500, e.message);
   }
 }

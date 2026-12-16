@@ -1,6 +1,4 @@
-// ponytail: load handler per route (bukan static import semua). Dulu satu module
-// yang gagal load (mis. font/brat) bikin SEMUA endpoint 500 tanpa CORS → "Failed to fetch".
-// Pakai factory function agar Vercel file-tracing tetap bisa ikutkan file handler.
+// Lazy import per route: satu module yang gagal load tidak menjatuhkan endpoint lain.
 const HANDLERS = {
   'ai-image': () => import('./handlers/ai-image.js'),
   anime: () => import('./handlers/anime.js'),
@@ -28,7 +26,7 @@ const HANDLERS = {
 };
 
 export default async function handler(req, res) {
-  const raw = req.query.slug;
+  const raw = req.query?.slug;
   const name = Array.isArray(raw) ? raw[0] : raw;
   const load = HANDLERS[name];
   if (!load) {

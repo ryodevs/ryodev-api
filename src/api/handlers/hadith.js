@@ -1,25 +1,31 @@
+import { allow, fail, ok, requestJson } from '../../lib/http.js';
+
+const HINT = 'Hadith not found — try book=bukhari|muslim & number=1';
+
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
-  if (req.method === 'OPTIONS') return res.status(200).end();
-  if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
+  if (!allow(req, res)) return;
   const { book = 'bukhari', number = '1' } = req.query;
+
+  // provider 1: gading.dev
   try {
-    // primary: gading.dev, fallback: fawazahmed cdn
-    const ctrl = new AbortController(); setTimeout(()=>ctrl.abort(), 5000);
-    try {
-      const r = await fetch(`https://api.hadith.gading.dev/books/${book}?range=${number}-${number}`, { signal: ctrl.signal });
-      const j = await r.json();
-      const d = j.data?.[0] || j.data;
-      if (d) return res.status(200).json({ status: 200, creator: 'NoyaAPI', result: { book, number, arab: d.arab, indonesian: d.id } });
-    } catch {}
-    const r2 = await fetch(`https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/eng-${book}/${number}.json`, { signal: ctrl.signal }).catch(()=>null);
-    if (r2 && r2.ok) {
-      const j2 = await r2.json();
-      if (j2.text) return res.status(200).json({ status: 200, creator: 'NoyaAPI', result: { book, number, arab: j2.text, english: j2.text } });
-    }
-    throw new Error('Hadith not found — try book=bukhari|muslim & number=1');
-  } catch (e) {
-    return res.status(500).json({ status: 500, creator: 'NoyaAPI', error: e.message });
+    const j = await requestJson(`https://api.hadith.gading.dev/books/${book}?range=${number}-${number}`, {}, 8000);
+    const d = j.data?.[0] || j.data;
+    if (d) return ok(res, { book, number, arab: d.arab, indonesian: d.id });
+  } catch {
+    /* lanjut fallback */
   }
+
+  // provider 2: fawazahmed cdn
+  try {
+    const j = await requestJson(
+      `https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/eng-${book}/${number}.json`,
+      {},
+      8000
+    );
+    if (j.text) return ok(res, { book, number, arab: j.text, english: j.text });
+  } catch {
+    /* lanjut fallback */
+  }
+
+  return fail(res, 404, HINT);
 }

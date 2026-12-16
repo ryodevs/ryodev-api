@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import FormData from "form-data";
+import { allow, fail, ok, requestBuffer, requestJson } from '../../lib/http.js';
 
 const BASE_URL = "https://app.remini.ai";
 const URL_USER = "/api/v1/web/users";
@@ -256,13 +257,14 @@ async function processRemini(imgBuffer) {
     try {
       const noWmUrl = await removeWatermark(taskResult.url);
       if (noWmUrl) {
-        // Upload hasil no-watermark ke tmpfiles biar tidak kena hotlink block
         const imgRes = await fetch(noWmUrl, { headers: { 'User-Agent': getUserAgent() }, redirect: 'follow' });
         const buffer = Buffer.from(await imgRes.arrayBuffer());
         const fd = new FormData();
         fd.append('file', buffer, { filename: 'result.jpg', contentType: 'image/jpeg' });
-        const uploadRes = await fetch('https://tmpfiles.org/api/v1/upload', { method: 'POST', headers: fd.getHeaders(), body: fd.getBuffer() });
-        const uploadJson = await uploadRes.json();
+        const uploadRes2 = await fetch('https://tmpfiles.org/api/v1/upload', {
+          method: 'POST', headers: fd.getHeaders(), body: fd.getBuffer()
+        });
+        const uploadJson = await uploadRes2.json();
         if (uploadJson?.data?.url) {
           return uploadJson.data.url.replace('tmpfiles.org/', 'tmpfiles.org/dl/');
         }
@@ -279,7 +281,6 @@ async function removeWatermark(imageUrl) {
   const iso = new Date().toISOString();
   const params = Buffer.from(iso).toString("base64");
 
-  // Generate visitor ID buat signature
   const visitorId = crypto.randomBytes(16).toString("hex");
   const hm = `POST${encodeURI(uri.pathname + uri.search)}${iso}${visitorId}`;
   const sig = crypto.createHmac("sha256", SIGN_KEY).update(hm).digest("hex");
@@ -295,7 +296,6 @@ async function removeWatermark(imageUrl) {
     "pixb-cl-id": visitorId,
   };
 
-  // Fetch image
   const imgRes = await fetch(imageUrl, { headers: { "user-agent": getUserAgent() } });
   const buffer = Buffer.from(await imgRes.arrayBuffer());
 
@@ -314,7 +314,6 @@ async function removeWatermark(imageUrl) {
   const json = await uploadRes.json();
   if (!json?.urls?.get) return null;
 
-  // Poll result
   const pollHeaders = { origin: "https://www.watermarkremover.io", referer: json.urls.get, "user-agent": getUserAgent() };
   for (let i = 0; i < 20; i++) {
     await delay(3000);
@@ -326,13 +325,8 @@ async function removeWatermark(imageUrl) {
   return null;
 }
 
-export const config = { api: { bodyParser: false } };
-
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-
-  if (req.method === 'OPTIONS') return res.status(200).end();
+  if (!allow(req, res, ['GET', 'POST'])) return;
 
   let imageBuffer = null;
 
@@ -348,47 +342,46 @@ export default async function handler(req, res) {
         });
       });
       const file = Array.isArray(files.file) ? files.file[0] : files.file;
-      if (!file) return res.status(400).json({ status: 400, creator: 'NoyaAPI', error: 'No file uploaded' });
+      if (!file) return fail(res, 400, 'No file uploaded');
       imageBuffer = fs.readFileSync(file.filepath);
     } else if (req.method === 'GET') {
       const url = req.query.url;
-      if (!url) return res.status(400).json({ status: 400, creator: 'NoyaAPI', error: 'Parameter "url" is required' });
-      const imgRes = await fetch(url, { headers: { 'User-Agent': getUserAgent() } });
-      imageBuffer = Buffer.from(await imgRes.arrayBuffer());
-    } else {
-      return res.status(405).json({ error: 'Method not allowed' });
+      if (!url) return fail(res, 400, 'Parameter "url" is required');
+      const imgRes = await requestBuffer(url, { headers: { 'User-Agent': getUserAgent() } }, 60000);
+      imageBuffer = imgRes.buffer;
     }
 
     const result = await processRemini(imageBuffer);
     if (!result) {
-      return res.status(500).json({ status: 500, creator: 'NoyaAPI', error: 'Processing failed or timed out' });
+      return fail(res, 500, 'Processing failed or timed out');
     }
 
     // Enhance sekali lagi untuk hasil maksimal
     let finalResult = result;
     try {
-      const imgRes2 = await fetch(result, { headers: { 'User-Agent': getUserAgent(), 'Referer': 'https://app.remini.ai/' }, redirect: 'follow' });
-      const buf2 = Buffer.from(await imgRes2.arrayBuffer());
-      const result2 = await processRemini(buf2);
+      const imgRes2 = await requestBuffer(result, {
+        headers: { 'User-Agent': getUserAgent(), 'Referer': 'https://app.remini.ai/' },
+        redirect: 'follow',
+      }, 60000);
+      const result2 = await processRemini(imgRes2.buffer);
       if (result2) finalResult = result2;
     } catch (_) {}
 
     // Proxy gambar hasilnya
     try {
-      const imgRes = await fetch(finalResult, {
+      const imgRes = await requestBuffer(finalResult, {
         headers: { 'User-Agent': getUserAgent(), 'Referer': 'https://app.remini.ai/' },
         redirect: 'follow',
-      });
-      const contentType = imgRes.headers.get('content-type') || '';
+      }, 60000);
+      const contentType = imgRes.contentType || '';
       if (contentType.includes('image')) {
-        const buffer = Buffer.from(await imgRes.arrayBuffer());
-        const base64 = buffer.toString('base64');
-        return res.status(200).json({ status: 200, creator: 'NoyaAPI', result: `data:${contentType};base64,${base64}` });
+        const base64 = imgRes.buffer.toString('base64');
+        return ok(res, `data:${contentType};base64,${base64}`);
       }
     } catch (_) {}
 
-    return res.status(200).json({ status: 200, creator: 'NoyaAPI', result: finalResult });
+    return ok(res, finalResult);
   } catch (err) {
-    return res.status(500).json({ status: 500, creator: 'NoyaAPI', error: err.message });
+    return fail(res, 500, err.message);
   }
 }

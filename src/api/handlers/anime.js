@@ -1,36 +1,22 @@
+import { allow, fail, ok, requestJson } from '../../lib/http.js';
+
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET');
-
+  if (!allow(req, res)) return;
   const q = req.query.q;
-  if (!q) {
-    return res.status(400).json({ status: 400, creator: 'NoyaAPI', error: 'Parameter "q" is required' });
-  }
-
+  if (!q) return fail(res, 400, 'Parameter "q" is required');
   try {
-    const ac = new AbortController();
-    setTimeout(ac.abort, 10000);
-    const response = await fetch(`https://api.jikan.moe/v4/characters?q=${encodeURIComponent(q)}&limit=1`, { signal: ac.signal });
-    const data = await response.json();
-
+    const data = await requestJson(`https://api.jikan.moe/v4/characters?q=${encodeURIComponent(q)}&limit=1`);
     const char = data?.data?.[0];
-    if (!char) {
-      return res.status(404).json({ status: 404, creator: 'NoyaAPI', error: 'Character not found' });
-    }
-
-    return res.status(200).json({
-      status: 200,
-      creator: 'NoyaAPI',
-      result: {
-        name: char.name,
-        nicknames: char.nicknames || [],
-        description: char.about?.slice(0, 300) + '...' || '-',
-        anime: char.anime?.[0]?.anime?.title || '-',
-        image: char.images?.jpg?.image_url || null,
-        url: char.url,
-      },
+    if (!char) return fail(res, 404, 'Character not found');
+    return ok(res, {
+      name: char.name,
+      nicknames: char.nicknames || [],
+      description: (char.about || '').slice(0, 300) || '-',
+      anime: char.anime?.[0]?.anime?.title || '-',
+      image: char.images?.jpg?.image_url || null,
+      url: char.url,
     });
-  } catch (err) {
-    return res.status(500).json({ status: 500, creator: 'NoyaAPI', error: err.message });
+  } catch (e) {
+    return fail(res, 500, e.message);
   }
 }
