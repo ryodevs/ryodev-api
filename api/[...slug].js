@@ -248,7 +248,8 @@ async function meme(req, res) {
   if (!allow(req, res)) return;
   const { top = ' ', bottom = ' ', template = 'drake' } = req.query;
   try {
-    const url = `https://api.imgflip.com/get_memes/${encodeURIComponent(template)}/${encodeURIComponent(top || ' ')}/${encodeURIComponent(bottom || ' ')}.png`;
+    const seg = (s) => encodeURIComponent(String(s || '_').replace(/ /g, '_'));
+    const url = `https://api.memegen.link/images/${seg(template)}/${seg(top)}/${seg(bottom)}.png`;
     const { buffer } = await requestBuffer(url, {}, 20000);
     return ok(res, `data:image/png;base64,${buffer.toString('base64')}`);
   } catch (e) {
@@ -791,11 +792,10 @@ async function pet(req, res) {
     }
 
     const imgRes = await requestBuffer(imageUrl, {}, 8000);
-    buffer = imgRes.buffer;
 
-    const contentType = buffer.contentType || 'image/jpeg';
+    const contentType = imgRes.contentType || 'image/jpeg';
 
-    return ok(res, `data:${contentType};base64,${buffer.buffer.toString('base64')}`, {
+    return ok(res, `data:${contentType};base64,${imgRes.buffer.toString('base64')}`, {
       contentType,
       direct_url: imageUrl
     });
@@ -857,20 +857,22 @@ async function font(req, res) {
 // ---------- exchange ----------
 async function exchange(req, res) {
   if (!allow(req, res)) return;
-  const { from, to, amount } = req.query;
+  const { from, to } = req.query;
   if (!from || !to) return fail(res, 400, 'Parameter "from" and "to" are required');
-  if (!amount) amount = 1;
+  const amount = Number(req.query.amount) || 1;
   try {
     const j = await requestJson(
-      `https://api.exchangerate.host/convert?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&amount=${amount}`,
+      `https://open.er-api.com/v6/latest/${encodeURIComponent(from)}`,
       {}, 8000
     );
+    const rate = j?.rates?.[String(to).toUpperCase()];
+    if (!rate) throw new Error(`Currency "${to}" not found`);
     return ok(res, {
       from,
       to,
-      amount: Number(amount),
-      result: j.result,
-      date: j.date
+      amount,
+      result: Number((amount * rate).toFixed(4)),
+      date: j.time_last_update_utc || null
     });
   } catch (e) {
     return fail(res, 500, e.message);
@@ -934,33 +936,23 @@ async function youtube(req, res) {
 
 // ---------- map + entrypoint ----------
 const HANDLERS = {
-  'ai-image': aiImage,
-  anime,
   brat,
-  facebook,
-  gemini,
+  exchange,
+  font,
+  geolocation,
   hadith,
-  instagram,
   meme,
+  metadata,
   news,
+  pet,
   proxy,
   qr,
   quran,
-  remini,
   shortlink,
   spotify,
-  summarize,
-  tiktok,
-  translator,
   tts,
   twitter,
   upload,
-  weather,
-  'geolocation',
-  'metadata',
-  'pet',
-  'exchange',
-  'font',
   youtube,
 };
 
